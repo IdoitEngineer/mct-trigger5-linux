@@ -7,6 +7,8 @@
 #   make KDIR=...   build against another kernel's headers
 #   make debpkg     build the Debian binary package (DKMS source form)
 #   make debclean   remove Debian build state
+#   make rpm        build the Fedora/RPM DKMS source package
+#   make rpmclean   remove RPM build state
 #   make clean
 
 obj-m := trigger5.o
@@ -25,7 +27,13 @@ debclean:
 	fakeroot debian/rules clean
 	rm -f ../trigger5_*.changes ../trigger5_*.buildinfo
 
+rpm:
+	../scripts/build-rpm.sh
+
+rpmclean:
+	rm -rf rpmbuild
+
 clean:
 	@if [ -e "$(KDIR)/Makefile" ]; then $(MAKE) -C $(KDIR) M=$(PWD) clean; fi
 
-.PHONY: all clean debpkg debclean
+.PHONY: all clean debpkg debclean rpm rpmclean

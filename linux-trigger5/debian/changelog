@@ -1,3 +1,9 @@
+trigger5 (1.0.14) unstable; urgency=medium
+
+  * Add Fedora DKMS RPM packaging and a Fedora RPM build/CI job.
+
+ -- jeringa <j_eringa@yahoo.co.nz>  Sun, 29 Nov 2026 15:47:03 +1300
+
 trigger5 (1.0.13) unstable; urgency=medium
 
   * Document the GNOME Wayland GPU-removal limitation and the changing

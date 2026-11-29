@@ -24,7 +24,7 @@ the vendor binaries are proprietary and not covered — see
 | `docs/call-flow.md` | X11/tool → DRM/KMS → `trigger5.ko` → USB → panel call and data flow, including cursor and rotation paths. |
 | `VERSION` | Current package version; update with `scripts/bump-version.sh`. |
 | `CHANGELOG.md` | Release history and known limitations. |
-| `trigger5-dkms_1.0.13_all.deb` | Local build artifact (not tracked in git). Build it with the instructions below. |
+| `trigger5-dkms_1.0.14_all.deb` | Local build artifact (not tracked in git). Build it with the instructions below. |
 
 Vendor installers are not kept in this repo (they are proprietary); see
 [Vendor drivers](#vendor-drivers) for MCT's download links.
@@ -34,7 +34,7 @@ Vendor installers are not kept in this repo (they are proprietary); see
 - Device probes, reads EDID from the attached monitor, sets modes and streams
   frames. Verified with a VGA panel (`LG E2341`, 1920×1080) on 2026‑11‑20, and
   1024×768 via both `trigger5-tool` and KDE/xrandr on 2026‑11‑25.
-- Driver installed via DKMS as `trigger5/1.0.13`; autoloads from the USB modalias
+- Driver installed via DKMS as `trigger5/1.0.14`; autoloads from the USB modalias
   and `/etc/modules`, so it survives reboots and kernel upgrades.
 - Native plane rotation (0/90/180/270) is supported; damage rectangles are
   mapped into panel space and sent as partial frames, with full frames after
@@ -96,9 +96,9 @@ make debpkg
 Both produce these artefacts one level up (repo root):
 
 ```
-../trigger5-dkms_1.0.13_all.deb
-../trigger5_1.0.13_amd64.changes
-../trigger5_1.0.13_amd64.buildinfo
+../trigger5-dkms_1.0.14_all.deb
+../trigger5_1.0.14_amd64.changes
+../trigger5_1.0.14_amd64.buildinfo
 ```
 
 Remove the Debian build state and `.changes`/`.buildinfo` (the built `.deb`
@@ -111,9 +111,9 @@ make debclean
 Install it:
 
 ```sh
-sudo apt install ./trigger5-dkms_1.0.13_all.deb
+sudo apt install ./trigger5-dkms_1.0.14_all.deb
 # or
-sudo dpkg -i trigger5-dkms_1.0.13_all.deb
+sudo dpkg -i trigger5-dkms_1.0.14_all.deb
 ```
 
 Typical end-to-end:
@@ -121,7 +121,7 @@ Typical end-to-end:
 ```sh
 cd linux-trigger5
 make debpkg
-sudo apt install ../trigger5-dkms_1.0.13_all.deb
+sudo apt install ../trigger5-dkms_1.0.14_all.deb
 sudo reboot
 ```
 
@@ -138,6 +138,51 @@ Notes:
 - Build dependencies: `debhelper`, `dpkg-dev`. `dkms` (>= 2.1) is needed at
   install time only; the package uses hand-written maintainer scripts, so it
   works with the stock Debian/Ubuntu `dkms` (no `dh_dkms` addon required).
+
+## Building a Fedora RPM package
+
+The RPM packaging lives in `linux-trigger5/rpm/` and produces a
+`noarch` **DKMS source RPM**. The module is compiled against the target
+kernel when the RPM is installed.
+
+Requirements:
+
+```sh
+sudo dnf install dkms kernel-devel rpm-build
+```
+
+Build:
+
+```sh
+cd linux-trigger5
+make rpm
+```
+
+The RPM is written under `rpmbuild/RPMS/noarch/`:
+
+```text
+trigger5-dkms-1.0.14-1.fc45.noarch.rpm
+```
+
+Install it with the matching `kernel-devel` available:
+
+```sh
+sudo dnf install ./rpmbuild/RPMS/noarch/trigger5-dkms-*.rpm
+sudo reboot
+```
+
+The RPM `%post` runs `dkms add/build/install` for the running kernel and
+replays the USB add event; `%preun` removes the DKMS module on erase. Remove the
+build tree with `make rpmclean`.
+
+Notes:
+
+- Fedora 45 is the tested target. RHEL 10 / CentOS Stream 10 and openSUSE are
+  not validated yet, although the package is `noarch` and the spec avoids
+  Fedora-only macros.
+- If Secure Boot is enabled, the unsigned DKMS module will not load without MOK
+  enrollment.
+- The RPM build does not compile the module; CI runs `rpmlint` on the package.
 
 ---
 
@@ -330,7 +375,7 @@ driver never calls `request_firmware()`.
 - Source: `linux-trigger5/trigger5.c`, the in-review mainline driver
   `drivers/gpu/drm/tiny/trigger5.c`, from `[PATCH v6] drm/tiny: trigger5`
   by Ho Jie Feng (dri-devel, 2026‑11‑12).
-- Packaging: DKMS (`trigger5/1.0.13`) with a plain out-of-tree `Makefile`.
+- Packaging: DKMS (`trigger5/1.0.14`) with a plain out-of-tree `Makefile`.
 - Requires Linux **6.12 or newer**. The driver carries compile-time guards for
   the 7.x DRM API changes (`struct drm_atomic_state` → `drm_atomic_commit` in
   7.2, `atomic_create_state` in 7.3). `dkms.conf` sets
@@ -725,15 +770,16 @@ same distro images as containers:
 | `build:ubuntu-7.0` | ubuntu:26.04 | 7.0.x |
 | `test:install-debian-6.12` | debian:trixie | DKMS install + verification |
 | `test:install-ubuntu-7.0` | ubuntu:26.04 | DKMS install + verification |
+| `build:rpm` | fedora:45 | build and `rpmlint` the `noarch` RPM |
 | `build:ubuntu-7.3` | ubuntu:26.10 | 7.3.x (manual, non-blocking) |
-| `publish:package` | debian:trixie | tag only: upload the `.deb` to the Package Registry |
-| `publish:release` | release-cli | tag only: create a GitLab Release with the `.deb` asset link |
+| `publish:package` | debian:trixie | tag only: upload the `.deb` and `.rpm` to the Package Registry |
+| `publish:release` | release-cli | tag only: create a GitLab Release with both asset links |
 
-Tag pipelines also publish the `.deb` permanently to the generic Package
-Registry and attach it to a GitLab Release. Pipeline artifacts expire after a
-week; the Package Registry copy is the durable download.
+Tag pipelines also publish the `.deb` and `.rpm` permanently to the generic
+Package Registry and attach them to a GitLab Release. Pipeline artifacts expire
+after a week; the Package Registry copy is the durable download.
 
-GitHub tag pipelines attach the same `.deb` to a GitHub Release.
+GitHub tag pipelines attach the same `.deb` and `.rpm` to a GitHub Release.
 
 Jobs select their runner through `TRIGGER5_RUNNER_TAG`, which defaults to
 `docker` (the Docker runner pool). A `workflow` rule sets it to
@@ -756,7 +802,7 @@ in-file defaults.
 | Garbled / stale picture after rotation | Native rotation sends per-clip partial frames aligned to 4 pixels in panel space. Capture `dmesg` and check the EDID/mode list; report the rotation value used. |
 | Layout lost after reboot | Apply it in KDE's display settings (KScreen), not with raw `xrandr`. |
 | Kernel upgrade fails to rebuild | `sudo dkms autoinstall`; if the API changed, rebase `trigger5.c` on a newer upstream revision. |
-| `Bad return status for module build on kernel < 6.12` | Expected: the driver needs kernel ≥ 6.12. `dkms.conf` declares `BUILD_EXCLUSIVE_KERNEL_MIN="6.12"`, so DKMS skips those kernels. Refresh the installed source (`sudo apt install --reinstall ./trigger5-dkms_1.0.13_all.deb`, or `sudo ./install.sh`). |
+| `Bad return status for module build on kernel < 6.12` | Expected: the driver needs kernel ≥ 6.12. `dkms.conf` declares `BUILD_EXCLUSIVE_KERNEL_MIN="6.12"`, so DKMS skips those kernels. Refresh the installed source (`sudo apt install --reinstall ./trigger5-dkms_1.0.14_all.deb`, or `sudo ./install.sh`). |
 
 Recovery if a rotation experiment leaves the output broken:
 

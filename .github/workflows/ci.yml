@@ -76,6 +76,23 @@ jobs:
       - name: Build trigger5-tool
         run: make -C linux-trigger5/tools
 
+  rpm:
+    runs-on: ubuntu-latest
+    container: fedora:45
+    steps:
+      - name: Install RPM build dependencies
+        run: dnf install -y rpm-build rpmlint make tar gzip git ca-certificates
+      - uses: actions/checkout@v4
+      - name: Build and lint the RPM
+        run: |
+          make -C linux-trigger5 rpm
+          rpmlint -r linux-trigger5/rpm/rpmlintrc linux-trigger5/rpmbuild/RPMS/noarch/*.rpm
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dkms-rpm
+          path: linux-trigger5/rpmbuild/RPMS/noarch/*.rpm
+          if-no-files-found: error
+
   test-install:
     needs: lint
     runs-on: ubuntu-latest
@@ -104,7 +121,7 @@ jobs:
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: lint
+    needs: [lint, rpm]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -112,6 +129,9 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: dkms-deb
+      - uses: actions/download-artifact@v4
+        with:
+          name: dkms-rpm
       - name: Publish the GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -119,13 +139,15 @@ jobs:
           tag="${GITHUB_REF_NAME}"
           version="${tag#v}"
           deb="trigger5-dkms_${version}_all.deb"
+          rpm=$(find . -name "trigger5-dkms-${version}-*.rpm" -print -quit)
           test -f "$deb"
+          test -n "$rpm"
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$tag" --repo "$GITHUB_REPOSITORY" --clobber "$deb"
+            gh release upload "$tag" --repo "$GITHUB_REPOSITORY" --clobber "$deb" "$rpm"
           else
             gh release create "$tag" \
               --repo "$GITHUB_REPOSITORY" \
               --title "trigger5 ${tag}" \
-              --notes "DKMS package for ${tag}. See CHANGELOG.md." \
-              "$deb"
+              --notes "DKMS packages for ${tag}. See CHANGELOG.md." \
+              "$deb" "$rpm"
           fi

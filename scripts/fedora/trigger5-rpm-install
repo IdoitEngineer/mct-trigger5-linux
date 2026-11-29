@@ -1,0 +1,18 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-only
+#
+# Test-VM helper: install the trigger5 RPM staged at a fixed path.
+#
+# This is not part of the trigger5-dkms package. It exists so a dedicated test
+# account can install a freshly built RPM non-interactively. The fixed path is
+# intentionally simple; only use this on disposable test VMs.
+
+set -eu
+
+rpm=/var/tmp/trigger5-dkms.rpm
+[ -f "$rpm" ] || {
+	echo "missing $rpm" >&2
+	exit 1
+}
+
+exec /usr/bin/dnf install -y "$rpm"

@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: GPL-2.0-only
+#
+# Expected for a DKMS source package: the C source lives in /usr/src, and the
+# %post scriptlet runs "dkms install".
+addFilter("devel-file-in-non-devel-package")
+addFilter("dangerous-command-in-%post install")

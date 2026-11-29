@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: GPL-2.0-only
+#
+# Test-VM only: allow vboxagent to install the staged trigger5 RPM through the
+# fixed wrapper. Install as /etc/sudoers.d/vboxagent-trigger5-rpm with mode
+# 0440, then validate with visudo -cf.
+vboxagent ALL=(root) NOPASSWD: /usr/local/sbin/trigger5-rpm-install

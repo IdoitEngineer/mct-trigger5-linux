@@ -82,6 +82,10 @@ update()
 
 update "$version_file" "s/^[0-9]+\.[0-9]+\.[0-9]+$/$new/"
 update "$dkms_conf" "s/^PACKAGE_VERSION=.*/PACKAGE_VERSION=\"$new\"/"
+if [ -f "$root/linux-trigger5/rpm/trigger5-dkms.spec" ]; then
+	update "$root/linux-trigger5/rpm/trigger5-dkms.spec" \
+		"s/^Version:.*/Version:        $new/"
+fi
 update "$driver" "s/^#define DRIVER_MAJOR[[:space:]]+[0-9]+/#define DRIVER_MAJOR           $major/"
 update "$driver" "s/^#define DRIVER_MINOR[[:space:]]+[0-9]+/#define DRIVER_MINOR           $minor/"
 update "$driver" "s/^#define DRIVER_PATCHLEVEL[[:space:]]+[0-9]+/#define DRIVER_PATCHLEVEL      $patch/"

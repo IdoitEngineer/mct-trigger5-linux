@@ -4,6 +4,27 @@ All notable changes to this repository are documented here. The driver is
 currently distributed as the DKMS package `trigger5/1.0.x`; the Linux DRM
 version follows the same `major.minor.patch` values.
 
+## [1.0.14] - 2026-11-29
+
+### Added
+
+- Fedora/RPM DKMS source package:
+  `linux-trigger5/rpm/trigger5-dkms.spec`, built with `make -C linux-trigger5
+  rpm`. The package is `noarch`, installs the DKMS source under
+  `/usr/src/trigger5-<version>`, and its `%post` adds/builds/installs the module
+  for the running kernel.
+- `build:rpm` jobs in GitLab CI and GitHub Actions, running on Fedora 45 with
+  `rpmlint`. Tag releases now attach both the `.deb` and the `.rpm`.
+- `scripts/build-rpm.sh`; `scripts/bump-version.sh` keeps the spec `Version:`
+  in sync.
+
+### Notes
+
+- Fedora 45 is the first validated RPM target. RHEL 10 / CentOS Stream 10 and
+  openSUSE are not validated yet.
+- The RPM needs matching `kernel-devel` at install time. Secure Boot requires
+  MOK enrollment for the unsigned DKMS module.
+
 ## [1.0.13] - 2026-11-28
 
 ### Documented

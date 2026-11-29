@@ -61,6 +61,19 @@ build:tools:
   script:
     - make -C linux-trigger5/tools
 
+build:rpm:
+  stage: build
+  image: fedora:45
+  before_script:
+    - dnf install -y rpm-build rpmlint make tar gzip
+  script:
+    - make -C linux-trigger5 rpm
+    - rpmlint -r linux-trigger5/rpm/rpmlintrc linux-trigger5/rpmbuild/RPMS/noarch/*.rpm
+  artifacts:
+    paths:
+      - linux-trigger5/rpmbuild/RPMS/noarch/*.rpm
+    expire_in: 1 week
+
 build:ubuntu-7.0:
   stage: build
   image: ubuntu:26.04
@@ -105,8 +118,9 @@ build:ubuntu-7.3:
   script:
     - ci/build-module.sh "$CI_PROJECT_DIR"
 
-# Tag-only release jobs. The .deb is built by lint:debian, stored permanently
-# in the generic Package Registry, and linked from the GitLab Release.
+# Tag-only release jobs. The .deb is built by lint:debian and the .rpm by
+# build:rpm; both are stored permanently in the generic Package Registry and
+# linked from the GitLab Release.
 publish:package:
   stage: release
   image: debian:trixie
@@ -115,16 +129,25 @@ publish:package:
   needs:
     - job: lint:debian
       artifacts: true
+    - job: build:rpm
+      artifacts: true
   before_script:
     - apt-get update -qq
     - apt-get install -y -qq curl ca-certificates >/dev/null
   script: |
     version="${CI_COMMIT_TAG#v}"
     deb="trigger5-dkms_${version}_all.deb"
+    rpm=$(ls -1t linux-trigger5/rpmbuild/RPMS/noarch/trigger5-dkms-${version}-*.rpm | head -n1)
+    rpm_name=$(basename "$rpm")
     test -f "$deb"
-    url="${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/trigger5/${CI_COMMIT_TAG}/${deb}"
-    curl --fail --silent --show-error --header "JOB-TOKEN: ${CI_JOB_TOKEN}" --upload-file "$deb" "$url"
-    echo "published $url"
+    test -n "$rpm_name"
+    for file in "$deb" "$rpm_name"; do
+      src="$file"
+      [ "$file" = "$rpm_name" ] && src="$rpm"
+      url="${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/trigger5/${CI_COMMIT_TAG}/${file}"
+      curl --fail --silent --show-error --header "JOB-TOKEN: ${CI_JOB_TOKEN}" --upload-file "$src" "$url"
+      echo "published $url"
+    done
 
 publish:release:
   stage: release
@@ -133,8 +156,12 @@ publish:release:
     - if: $CI_COMMIT_TAG
   needs:
     - job: publish:package
+    - job: build:rpm
+      artifacts: true
   script: |
     version="${CI_COMMIT_TAG#v}"
     deb="trigger5-dkms_${version}_all.deb"
-    url="${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/trigger5/${CI_COMMIT_TAG}/${deb}"
-    release-cli create --name "trigger5 ${CI_COMMIT_TAG}" --tag-name "${CI_COMMIT_TAG}" --description "DKMS package for ${CI_COMMIT_TAG}. See CHANGELOG.md." --assets-link "{\"name\":\"${deb}\",\"url\":\"${url}\"}"
+    rpm_name=$(basename "$(ls -1 linux-trigger5/rpmbuild/RPMS/noarch/trigger5-dkms-${version}-*.rpm | head -n1)")
+    deb_url="${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/trigger5/${CI_COMMIT_TAG}/${deb}"
+    rpm_url="${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/trigger5/${CI_COMMIT_TAG}/${rpm_name}"
+    release-cli create --name "trigger5 ${CI_COMMIT_TAG}" --tag-name "${CI_COMMIT_TAG}" --description "DKMS packages for ${CI_COMMIT_TAG}. See CHANGELOG.md." --assets-link "{\"name\":\"${deb}\",\"url\":\"${deb_url}\"}" --assets-link "{\"name\":\"${rpm_name}\",\"url\":\"${rpm_url}\"}"
