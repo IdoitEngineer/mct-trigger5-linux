@@ -649,6 +649,47 @@ static const char *plane_type_name(uint64_t type, char *buf, size_t len)
 	}
 }
 
+/*
+ * Bitmask properties (DRM_MODE_PROP_BITMASK) store bit indices in the enum
+ * table, while the value itself is a mask. Decode the set bits instead of
+ * comparing the whole value with an enum entry, so rotation value 1 prints as
+ * "rotate-0" rather than "rotate-90".
+ */
+static const char *prop_enum_name(const drmModePropertyRes *prop,
+				  uint64_t value, char *buf, size_t buflen)
+{
+	size_t len = 0;
+	int i;
+
+	if (prop->count_enums && (prop->flags & DRM_MODE_PROP_BITMASK)) {
+		buf[0] = '\0';
+		for (i = 0; i < prop->count_enums; i++) {
+			uint64_t bit;
+
+			if (prop->enums[i].value >= 64)
+				continue;
+			bit = 1ULL << prop->enums[i].value;
+			if (!(value & bit))
+				continue;
+			len += snprintf(buf + len, buflen - len, "%s%s",
+					len ? "|" : "",
+					prop->enums[i].name);
+			if (len >= buflen) {
+				buf[buflen - 1] = '\0';
+				break;
+			}
+		}
+		if (buf[0] != '\0')
+			return buf;
+	}
+
+	for (i = 0; i < prop->count_enums; i++)
+		if (prop->enums[i].value == value)
+			return prop->enums[i].name;
+
+	return NULL;
+}
+
 static void print_plane_props(int fd, uint32_t plane_id, bool json)
 {
 	drmModeObjectProperties *props;
@@ -663,19 +704,14 @@ static void print_plane_props(int fd, uint32_t plane_id, bool json)
 
 	for (unsigned int i = 0; i < props->count_props; i++) {
 		drmModePropertyRes *prop = drmModeGetProperty(fd, props->props[i]);
+		char bitbuf[256];
 		const char *enum_name = NULL;
 
 		if (!prop)
 			continue;
 
-		if (prop->count_enums) {
-			for (int e = 0; e < prop->count_enums; e++) {
-				if (prop->enums[e].value == props->prop_values[i]) {
-					enum_name = prop->enums[e].name;
-					break;
-				}
-			}
-		}
+		enum_name = prop_enum_name(prop, props->prop_values[i], bitbuf,
+					   sizeof(bitbuf));
 
 		if (json) {
 			printf("%s", first ? "" : ", ");

@@ -22,6 +22,12 @@ version follows the same `major.minor.patch` values.
 - `scripts/build-rpm.sh`; `scripts/bump-version.sh` keeps the spec `Version:`
   in sync.
 
+### Fixed
+
+- `trigger5-tool probe` now decodes bitmask properties correctly. The primary
+  plane's rotation was printed as `rotate-90` when the value was `rotate-0`,
+  because rotation values are a bitmask and the enum table holds bit indices.
+
 ### Notes
 
 - Fedora 45 is the first validated RPM target. RHEL 10 / CentOS Stream 10 and
