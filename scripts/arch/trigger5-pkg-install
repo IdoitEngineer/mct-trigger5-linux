@@ -1,0 +1,18 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-only
+#
+# Test-VM helper: install the trigger5 Arch package staged at a fixed path.
+#
+# This is not part of the trigger5-dkms package. It exists so a dedicated test
+# account can install a freshly built package non-interactively. The fixed path
+# is intentionally simple; only use this on disposable test VMs.
+
+set -eu
+
+pkg=/var/tmp/trigger5-dkms.pkg.tar.zst
+[ -f "$pkg" ] || {
+	echo "missing $pkg" >&2
+	exit 1
+}
+
+exec /usr/bin/pacman -U --noconfirm --noprogressbar "$pkg"

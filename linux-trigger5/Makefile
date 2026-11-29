@@ -9,6 +9,8 @@
 #   make debclean   remove Debian build state
 #   make rpm        build the Fedora/RPM DKMS source package
 #   make rpmclean   remove RPM build state
+#   make archpkg    build the Arch Linux DKMS package
+#   make archclean  remove Arch package artefacts
 #   make clean
 
 obj-m := trigger5.o
@@ -33,7 +35,14 @@ rpm:
 rpmclean:
 	rm -rf rpmbuild
 
+archpkg:
+	../scripts/build-arch-pkg.sh
+
+archclean:
+	rm -f arch/*.pkg.tar.zst
+	rm -rf arch/src arch/pkg
+
 clean:
 	@if [ -e "$(KDIR)/Makefile" ]; then $(MAKE) -C $(KDIR) M=$(PWD) clean; fi
 
-.PHONY: all clean debpkg debclean rpm rpmclean
+.PHONY: all clean debpkg debclean rpm rpmclean archpkg archclean

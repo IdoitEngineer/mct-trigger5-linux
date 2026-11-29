@@ -148,6 +148,10 @@ For Fedora, build the `noarch` RPM with `make rpm` (requires `rpm-build`,
 `dkms` and matching `kernel-devel` at install time). See
 [Building a Fedora RPM package](../README.md#building-a-fedora-rpm-package).
 
+For Arch Linux, build the DKMS package with `make archpkg` as a normal user
+(requires `base-devel` and `dkms`). See
+[Building an Arch Linux package](../README.md#building-an-arch-linux-package).
+
 Manual build if you prefer:
 
 ```sh

@@ -24,9 +24,12 @@ linux-trigger5/debian/*.debhelper.log
 # Package artefacts
 *.deb
 *.rpm
+*.pkg.tar.*
 *.changes
 *.buildinfo
 linux-trigger5/rpmbuild/
+linux-trigger5/arch/src/
+linux-trigger5/arch/pkg/
 
 .gitlab.com-token
 .github.com-token

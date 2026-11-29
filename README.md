@@ -184,6 +184,51 @@ Notes:
   enrollment.
 - The RPM build does not compile the module; CI runs `rpmlint` on the package.
 
+## Building an Arch Linux package
+
+The Arch packaging lives in `linux-trigger5/arch/` and produces an
+architecture-independent (`arch=('any')`) **DKMS source package**.
+
+Requirements:
+
+```sh
+sudo pacman -S --needed base-devel dkms linux-headers
+```
+
+Build as a normal user (`makepkg` refuses to run as root):
+
+```sh
+cd linux-trigger5
+make archpkg
+```
+
+The package is written to `arch/`:
+
+```text
+trigger5-dkms-1.0.14-1-any.pkg.tar.zst
+```
+
+Install it, then load the module (or reboot):
+
+```sh
+sudo pacman -U arch/trigger5-dkms-1.0.14-1-any.pkg.tar.zst
+sudo modprobe trigger5
+```
+
+Pacman's DKMS hooks (`70-dkms-install`, `71-dkms-remove`) add, build and
+install the module when the package's `dkms.conf` appears, and remove it on
+uninstall. Kernel and header upgrades rebuild it automatically; only kernels
+with headers installed are built.
+
+Notes:
+
+- Arch's `dkms` (>= 3.0) provides the pacman hooks, so the package ships no
+  `.install` script.
+- The tarball is generated from the checkout; the committed `PKGBUILD` uses a
+  `SKIP` checksum that `scripts/build-arch-pkg.sh` replaces with the real one.
+- If Secure Boot is enabled, enrol a MOK for the unsigned DKMS module.
+- Remove the built package with `make archclean`.
+
 ---
 
 ## Why the vendor Linux package is not used
@@ -771,15 +816,17 @@ same distro images as containers:
 | `test:install-debian-6.12` | debian:trixie | DKMS install + verification |
 | `test:install-ubuntu-7.0` | ubuntu:26.04 | DKMS install + verification |
 | `build:rpm` | fedora:45 | build and `rpmlint` the `noarch` RPM |
+| `build:arch` | archlinux:base-devel | build and `namcap` the Arch package |
 | `build:ubuntu-7.3` | ubuntu:26.10 | 7.3.x (manual, non-blocking) |
-| `publish:package` | debian:trixie | tag only: upload the `.deb` and `.rpm` to the Package Registry |
-| `publish:release` | release-cli | tag only: create a GitLab Release with both asset links |
+| `publish:package` | debian:trixie | tag only: upload the `.deb`, `.rpm` and Arch package to the Package Registry |
+| `publish:release` | release-cli | tag only: create a GitLab Release with all three asset links |
 
-Tag pipelines also publish the `.deb` and `.rpm` permanently to the generic
-Package Registry and attach them to a GitLab Release. Pipeline artifacts expire
-after a week; the Package Registry copy is the durable download.
+Tag pipelines also publish the `.deb`, `.rpm` and Arch package permanently to
+the generic Package Registry and attach them to a GitLab Release. Pipeline
+artifacts expire after a week; the Package Registry copy is the durable
+download.
 
-GitHub tag pipelines attach the same `.deb` and `.rpm` to a GitHub Release.
+GitHub tag pipelines attach the same three packages to a GitHub Release.
 
 Jobs select their runner through `TRIGGER5_RUNNER_TAG`, which defaults to
 `docker` (the Docker runner pool). A `workflow` rule sets it to

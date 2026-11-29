@@ -86,6 +86,9 @@ if [ -f "$root/linux-trigger5/rpm/trigger5-dkms.spec" ]; then
 	update "$root/linux-trigger5/rpm/trigger5-dkms.spec" \
 		"s/^Version:.*/Version:        $new/"
 fi
+if [ -f "$root/linux-trigger5/arch/PKGBUILD" ]; then
+	update "$root/linux-trigger5/arch/PKGBUILD" "s/^pkgver=.*/pkgver=$new/"
+fi
 update "$driver" "s/^#define DRIVER_MAJOR[[:space:]]+[0-9]+/#define DRIVER_MAJOR           $major/"
 update "$driver" "s/^#define DRIVER_MINOR[[:space:]]+[0-9]+/#define DRIVER_MINOR           $minor/"
 update "$driver" "s/^#define DRIVER_PATCHLEVEL[[:space:]]+[0-9]+/#define DRIVER_PATCHLEVEL      $patch/"
@@ -93,8 +96,8 @@ update "$debian/trigger5-dkms.install" "s#usr/src/trigger5-[0-9][0-9.]*#usr/src/
 update "$debian/trigger5-dkms.postinst" "s/^VERSION=.*/VERSION=$new/"
 update "$debian/trigger5-dkms.prerm" "s/^VERSION=.*/VERSION=$new/"
 update "$debian/README.Debian" "s/trigger5-$old/trigger5-$new/g; s/trigger5-dkms_$old/trigger5-dkms_$new/g"
-update "$root/README.md" "s/trigger5-dkms_$old/trigger5-dkms_$new/g; s/trigger5_${old}_amd64/trigger5_${new}_amd64/g; s#trigger5/$old#trigger5/$new#g"
-update "$root/linux-trigger5/README.md" "s/trigger5-dkms_$old/trigger5-dkms_$new/g; s#trigger5/$old#trigger5/$new#g"
+update "$root/README.md" "s/trigger5-dkms_$old/trigger5-dkms_$new/g; s/trigger5-dkms-$old/trigger5-dkms-$new/g; s/trigger5_${old}_amd64/trigger5_${new}_amd64/g; s#trigger5/$old#trigger5/$new#g"
+update "$root/linux-trigger5/README.md" "s/trigger5-dkms_$old/trigger5-dkms_$new/g; s/trigger5-dkms-$old/trigger5-dkms-$new/g; s#trigger5/$old#trigger5/$new#g"
 update "$root/AGENTS.md" "s/trigger5-dkms_$old/trigger5-dkms_$new/g"
 
 changelog="$debian/changelog"

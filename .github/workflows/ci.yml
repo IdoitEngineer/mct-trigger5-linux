@@ -93,6 +93,28 @@ jobs:
           path: linux-trigger5/rpmbuild/RPMS/noarch/*.rpm
           if-no-files-found: error
 
+  arch:
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    steps:
+      - name: Install Arch build dependencies
+        run: |
+          pacman -Syu --noconfirm --needed --disable-download-timeout dkms namcap git ca-certificates
+          useradd -m builder
+      - uses: actions/checkout@v4
+      - name: Build and lint the Arch package
+        run: |
+          chown -R builder "$GITHUB_WORKSPACE"
+          su - builder -c "cd '$GITHUB_WORKSPACE' && ./scripts/build-arch-pkg.sh"
+          # namcap flags DKMS-only dependencies as unused; fail on errors only.
+          namcap linux-trigger5/arch/*.pkg.tar.zst | tee namcap.log
+          ! grep -q " E: " namcap.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dkms-arch
+          path: linux-trigger5/arch/*.pkg.tar.zst
+          if-no-files-found: error
+
   test-install:
     needs: lint
     runs-on: ubuntu-latest
@@ -121,7 +143,7 @@ jobs:
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [lint, rpm]
+    needs: [lint, rpm, arch]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -132,6 +154,9 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: dkms-rpm
+      - uses: actions/download-artifact@v4
+        with:
+          name: dkms-arch
       - name: Publish the GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -140,14 +165,16 @@ jobs:
           version="${tag#v}"
           deb="trigger5-dkms_${version}_all.deb"
           rpm=$(find . -name "trigger5-dkms-${version}-*.rpm" -print -quit)
+          archpkg=$(find . -name "trigger5-dkms-${version}-*.pkg.tar.zst" -print -quit)
           test -f "$deb"
           test -n "$rpm"
+          test -n "$archpkg"
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$tag" --repo "$GITHUB_REPOSITORY" --clobber "$deb" "$rpm"
+            gh release upload "$tag" --repo "$GITHUB_REPOSITORY" --clobber "$deb" "$rpm" "$archpkg"
           else
             gh release create "$tag" \
               --repo "$GITHUB_REPOSITORY" \
               --title "trigger5 ${tag}" \
               --notes "DKMS packages for ${tag}. See CHANGELOG.md." \
-              "$deb" "$rpm"
+              "$deb" "$rpm" "$archpkg"
           fi

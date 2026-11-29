@@ -74,6 +74,24 @@ build:rpm:
       - linux-trigger5/rpmbuild/RPMS/noarch/*.rpm
     expire_in: 1 week
 
+build:arch:
+  stage: build
+  image: archlinux:base-devel
+  before_script:
+    - pacman -Syu --noconfirm --needed --disable-download-timeout dkms namcap
+    - useradd -m builder
+    - chown -R builder "$CI_PROJECT_DIR"
+  script:
+    # makepkg refuses to run as root.
+    - su - builder -c "cd '$CI_PROJECT_DIR' && ./scripts/build-arch-pkg.sh"
+    # namcap flags DKMS-only dependencies as unused; fail on errors only.
+    - namcap linux-trigger5/arch/*.pkg.tar.zst | tee namcap.log
+    - '! grep -q " E: " namcap.log'
+  artifacts:
+    paths:
+      - linux-trigger5/arch/*.pkg.tar.zst
+    expire_in: 1 week
+
 build:ubuntu-7.0:
   stage: build
   image: ubuntu:26.04
@@ -118,9 +136,9 @@ build:ubuntu-7.3:
   script:
     - ci/build-module.sh "$CI_PROJECT_DIR"
 
-# Tag-only release jobs. The .deb is built by lint:debian and the .rpm by
-# build:rpm; both are stored permanently in the generic Package Registry and
-# linked from the GitLab Release.
+# Tag-only release jobs. The .deb is built by lint:debian, the .rpm by
+# build:rpm and the Arch package by build:arch; all are stored permanently in
+# the generic Package Registry and linked from the GitLab Release.
 publish:package:
   stage: release
   image: debian:trixie
@@ -131,6 +149,8 @@ publish:package:
       artifacts: true
     - job: build:rpm
       artifacts: true
+    - job: build:arch
+      artifacts: true
   before_script:
     - apt-get update -qq
     - apt-get install -y -qq curl ca-certificates >/dev/null
@@ -138,12 +158,12 @@ publish:package:
     version="${CI_COMMIT_TAG#v}"
     deb="trigger5-dkms_${version}_all.deb"
     rpm=$(ls -1t linux-trigger5/rpmbuild/RPMS/noarch/trigger5-dkms-${version}-*.rpm | head -n1)
-    rpm_name=$(basename "$rpm")
+    archpkg=$(ls -1t linux-trigger5/arch/trigger5-dkms-${version}-*.pkg.tar.zst | head -n1)
     test -f "$deb"
-    test -n "$rpm_name"
-    for file in "$deb" "$rpm_name"; do
-      src="$file"
-      [ "$file" = "$rpm_name" ] && src="$rpm"
+    test -n "$rpm"
+    test -n "$archpkg"
+    for src in "$deb" "$rpm" "$archpkg"; do
+      file=$(basename "$src")
       url="${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/trigger5/${CI_COMMIT_TAG}/${file}"
       curl --fail --silent --show-error --header "JOB-TOKEN: ${CI_JOB_TOKEN}" --upload-file "$src" "$url"
       echo "published $url"
@@ -158,10 +178,14 @@ publish:release:
     - job: publish:package
     - job: build:rpm
       artifacts: true
+    - job: build:arch
+      artifacts: true
   script: |
     version="${CI_COMMIT_TAG#v}"
     deb="trigger5-dkms_${version}_all.deb"
     rpm_name=$(basename "$(ls -1 linux-trigger5/rpmbuild/RPMS/noarch/trigger5-dkms-${version}-*.rpm | head -n1)")
+    arch_name=$(basename "$(ls -1 linux-trigger5/arch/trigger5-dkms-${version}-*.pkg.tar.zst | head -n1)")
     deb_url="${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/trigger5/${CI_COMMIT_TAG}/${deb}"
     rpm_url="${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/trigger5/${CI_COMMIT_TAG}/${rpm_name}"
-    release-cli create --name "trigger5 ${CI_COMMIT_TAG}" --tag-name "${CI_COMMIT_TAG}" --description "DKMS packages for ${CI_COMMIT_TAG}. See CHANGELOG.md." --assets-link "{\"name\":\"${deb}\",\"url\":\"${deb_url}\"}" --assets-link "{\"name\":\"${rpm_name}\",\"url\":\"${rpm_url}\"}"
+    arch_url="${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/trigger5/${CI_COMMIT_TAG}/${arch_name}"
+    release-cli create --name "trigger5 ${CI_COMMIT_TAG}" --tag-name "${CI_COMMIT_TAG}" --description "DKMS packages for ${CI_COMMIT_TAG}. See CHANGELOG.md." --assets-link "{\"name\":\"${deb}\",\"url\":\"${deb_url}\"}" --assets-link "{\"name\":\"${rpm_name}\",\"url\":\"${rpm_url}\"}" --assets-link "{\"name\":\"${arch_name}\",\"url\":\"${arch_url}\"}"

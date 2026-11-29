@@ -1,0 +1,34 @@
+# Maintainer: Jan Eringa <j_eringa@yahoo.co.nz>
+#
+# DKMS source package for the MCT Trigger 5 USB display adapter (0711:5805).
+# The module is built against the installed kernel headers by DKMS; nothing is
+# compiled at package-build time.
+#
+# Build from a checkout with ../../scripts/build-arch-pkg.sh (or
+# `make -C linux-trigger5 archpkg`). The script stages
+# trigger5-dkms-$pkgver.tar.gz next to this PKGBUILD and replaces the SKIP
+# checksum with the real one before calling makepkg.
+#
+# No .install script is needed: pacman's dkms hooks (70-dkms-install,
+# 71-dkms-remove) add/build/install and remove the module when the package's
+# /usr/src/*/dkms.conf appears or disappears.
+
+pkgname=trigger5-dkms
+pkgver=1.0.14
+pkgrel=1
+pkgdesc='DKMS driver for the MCT Trigger 5 USB 3.0 display adapter'
+arch=('any')
+url='https://github.com/IdoitEngineer/mct-trigger5-linux'
+license=('GPL-2.0-only')
+depends=('dkms')
+source=("$pkgname-$pkgver.tar.gz")
+sha256sums=('SKIP')
+
+package() {
+	cd "$srcdir/$pkgname-$pkgver"
+	install -d "$pkgdir/usr/src/trigger5-$pkgver"
+	install -m644 trigger5.c Makefile dkms.conf \
+		"$pkgdir/usr/src/trigger5-$pkgver/"
+	install -Dm644 README.md \
+		"$pkgdir/usr/share/doc/$pkgname/README.md"
+}
